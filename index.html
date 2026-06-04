@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Swatch Studio</title>
+<style>
+  :root {
+    /* User palette: charcoal, navy, teals, lime, pale blue */
+    --bg: #202325;
+    --panel: #293e60;
+    --panel-2: #1c2c4a;
+    --border: #4b87a4;
+    --text: #e0e8f1;
+    --muted: #9da0a6;
+    --accent: #287f9c;
+    --accent-2: #a6b841;
+    --warn: #a6b841;
+    --error: #c46a4a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-weight: 600; font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  h2 { font-weight: 600; font-size: 14px; margin: 0 0 12px; color: var(--text); text-transform: uppercase; letter-spacing: 0.06em; }
+
+  .dropzone {
+    border: 1.5px dashed var(--border);
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--accent);
+    background: var(--panel-2);
+  }
+  .dropzone .big { font-size: 16px; margin-bottom: 4px; }
+  .dropzone .small { font-size: 12px; color: var(--muted); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 20px;
+    margin-top: 20px;
+  }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .image-wrap {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0a182d;
+    line-height: 0;
+  }
+  .image-wrap canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; }
+  .hover-chip {
+    position: absolute;
+    pointer-events: none;
+    display: none;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-family: ui-monospace, "SF Mono", monospace;
+    transform: translate(12px, 12px);
+    z-index: 10;
+    white-space: nowrap;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .hover-chip.show { display: flex; }
+  .hover-chip .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); }
+
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 12px; }
+  label { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+  input[type="number"], select {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    min-width: 70px;
+  }
+  input[type="number"] { width: 80px; }
+  button {
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.9; }
+  button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button.tiny { padding: 4px 10px; font-size: 11px; }
+
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 6px;
+  }
+  .swatch {
+    border-radius: 6px;
+    aspect-ratio: 1;
+    cursor: pointer;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: transform 0.1s;
+  }
+  .swatch:hover { transform: scale(1.05); }
+  .swatch .hex {
+    position: absolute;
+    bottom: 4px; left: 4px; right: 4px;
+    font-size: 10px;
+    font-family: ui-monospace, "SF Mono", monospace;
+    text-align: center;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    padding: 1px 4px;
+    border-radius: 3px;
+    line-height: 1.4;
+  }
+
+  .pick-list { display: flex; flex-direction: column; gap: 6px; }
+  .pick-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-family: ui-monospace, "SF Mono", monospace;
+    font-size: 12px;
+  }
+  .pick-item .sw { width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.15); flex-shrink: 0; }
+  .pick-item .meta { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+  .pick-item .meta .rgb { color: var(--muted); font-size: 10px; }
+  .pick-item .actions { display: flex; gap: 4px; }
+  .pick-item button { padding: 3px 8px; font-size: 11px; }
+
+  .copy-row { display: flex; gap: 6px; margin-top: 10px; }
+  .copy-row input {
+    flex: 1;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-family: ui-monospace, "SF Mono", monospace;
+  }
+
+  .status {
+    font-size: 12px; color: var(--muted); margin-top: 8px;
+    font-family: ui-monospace, "SF Mono", monospace;
+  }
+  .hidden { display: none !important; }
+  .empty { color: var(--muted); font-size: 12px; font-style: italic; padding: 8px 0; text-align: center; }
+  .section + .section { margin-top: 18px; }
+  .toast {
+    position: fixed; top: 16px; right: 16px;
+    background: var(--accent-2); color: #0a1a0a;
+    padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    opacity: 0; transform: translateY(-8px); transition: all 0.2s;
+    pointer-events: none; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Swatch Studio</h1>
+  <div class="sub">Drop an image to extract its palette. Click anywhere on the image to pick exact colors. </div>
+
+  <div id="dropzone" class="dropzone">
+    <div class="big">Drop an image here</div>
+    <div class="small">or click to choose &middot; png, jpg, webp, gif</div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+  </div>
+
+  <div id="main" class="layout hidden">
+    <div class="panel">
+      <div class="row" style="margin-bottom: 12px;">
+        <button id="useEyedropper" class="secondary tiny" title="Use the native OS eyedropper (Chrome/Edge)">Native eyedropper</button>
+        <button id="resetBtn" class="secondary tiny">Load new image</button>
+        <span id="dims" class="status" style="margin: 0;"></span>
+      </div>
+      <div id="imageWrap" class="image-wrap">
+        <canvas id="imageCanvas"></canvas>
+        <div id="hoverChip" class="hover-chip">
+          <div class="sw" id="hoverSw"></div>
+          <span id="hoverHex">#000000</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel section">
+        <h2>Palette</h2>
+        <div class="row" style="margin-bottom: 10px;">
+          <label>Colors <input type="number" id="paletteN" value="8" min="2" max="24" step="1"></label>
+          <button id="regenBtn" class="tiny">Regenerate</button>
+        </div>
+        <div id="swatchGrid" class="swatch-grid"></div>
+        <div class="copy-row">
+          <input id="paletteCsv" readonly>
+          <button id="copyAll" class="tiny">Copy all</button>
+        </div>
+      </div>
+
+      <div class="panel section">
+        <h2>Picked colors</h2>
+        <div id="pickList" class="pick-list">
+          <div class="empty">Click on the image to pick colors</div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <button id="clearPicks" class="secondary tiny">Clear</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast">Copied</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const dz = $('dropzone');
+  const fileInput = $('fileInput');
+  const main = $('main');
+  const canvas = $('imageCanvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const hoverChip = $('hoverChip');
+  const hoverSw = $('hoverSw');
+  const hoverHex = $('hoverHex');
+  const swatchGrid = $('swatchGrid');
+  const pickList = $('pickList');
+  const paletteCsv = $('paletteCsv');
+  const dimsEl = $('dims');
+  const toastEl = $('toast');
+
+  let imageBitmap = null;
+  let palette = [];
+  let picks = [];
+
+  // ---- Drag/drop ----
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
+    e.preventDefault(); dz.classList.add('drag');
+  }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
+    e.preventDefault(); dz.classList.remove('drag');
+  }));
+  dz.addEventListener('drop', e => {
+    const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+    if (f) loadFile(f);
+  });
+  dz.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+
+  // Also: allow paste from clipboard
+  window.addEventListener('paste', e => {
+    if (!e.clipboardData) return;
+    for (const item of e.clipboardData.items) {
+      if (item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) loadFile(f);
+        break;
+      }
+    }
+  });
+
+  $('resetBtn').addEventListener('click', () => {
+    main.classList.add('hidden');
+    dz.classList.remove('hidden');
+    fileInput.value = '';
+    imageBitmap = null; palette = []; picks = [];
+    renderPicks();
+  });
+
+  $('regenBtn').addEventListener('click', generatePalette);
+  $('paletteN').addEventListener('change', generatePalette);
+  $('clearPicks').addEventListener('click', () => { picks = []; renderPicks(); });
+  $('copyAll').addEventListener('click', () => {
+    if (paletteCsv.value) {
+      navigator.clipboard.writeText(paletteCsv.value);
+      toast('Copied palette');
+    }
+  });
+
+  // Native eyedropper (Chrome/Edge)
+  const eyedropperBtn = $('useEyedropper');
+  if (!('EyeDropper' in window)) {
+    eyedropperBtn.disabled = true;
+    eyedropperBtn.title = 'Native eyedropper not supported in this browser';
+  } else {
+    eyedropperBtn.addEventListener('click', async () => {
+      try {
+        const ed = new EyeDropper();
+        const res = await ed.open();
+        const rgb = hexToRgb(res.sRGBHex);
+        addPick(rgb);
+      } catch (err) { /* user canceled */ }
+    });
+  }
+
+  async function loadFile(file) {
+    try {
+      imageBitmap = await createImageBitmap(file);
+      // Draw at full resolution
+      canvas.width = imageBitmap.width;
+      canvas.height = imageBitmap.height;
+      ctx.drawImage(imageBitmap, 0, 0);
+      dimsEl.textContent = `${imageBitmap.width} × ${imageBitmap.height}`;
+      dz.classList.add('hidden');
+      main.classList.remove('hidden');
+      picks = [];
+      renderPicks();
+      generatePalette();
+    } catch (err) {
+      alert('Could not load image: ' + err.message);
+    }
+  }
+
+  // ---- Hover & pick ----
+  function eventToImageXY(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) * (canvas.width / rect.width));
+    const y = Math.floor((e.clientY - rect.top) * (canvas.height / rect.height));
+    return { x, y };
+  }
+  function pixelAt(x, y) {
+    if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return null;
+    const d = ctx.getImageData(x, y, 1, 1).data;
+    return [d[0], d[1], d[2]];
+  }
+
+  canvas.addEventListener('mousemove', e => {
+    const { x, y } = eventToImageXY(e);
+    const px = pixelAt(x, y);
+    if (!px) { hoverChip.classList.remove('show'); return; }
+    const hex = rgbToHex(px);
+    hoverSw.style.background = hex;
+    hoverHex.textContent = hex;
+    const rect = canvas.getBoundingClientRect();
+    const wrap = $('imageWrap');
+    const wrapRect = wrap.getBoundingClientRect();
+    hoverChip.style.left = (e.clientX - wrapRect.left) + 'px';
+    hoverChip.style.top = (e.clientY - wrapRect.top) + 'px';
+    hoverChip.classList.add('show');
+  });
+  canvas.addEventListener('mouseleave', () => hoverChip.classList.remove('show'));
+  canvas.addEventListener('click', e => {
+    const { x, y } = eventToImageXY(e);
+    const px = pixelAt(x, y);
+    if (px) addPick(px);
+  });
+
+  function addPick(rgb) {
+    picks.unshift(rgb);
+    if (picks.length > 20) picks.pop();
+    renderPicks();
+  }
+
+  function renderPicks() {
+    if (picks.length === 0) {
+      pickList.innerHTML = '<div class="empty">Click on the image to pick colors</div>';
+      return;
+    }
+    pickList.innerHTML = '';
+    picks.forEach((rgb, i) => {
+      const hex = rgbToHex(rgb);
+      const row = document.createElement('div');
+      row.className = 'pick-item';
+      row.innerHTML = `
+        <div class="sw" style="background:${hex}"></div>
+        <div class="meta">
+          <div>${hex}</div>
+          <div class="rgb">rgb(${rgb.join(', ')})</div>
+        </div>
+        <div class="actions">
+          <button class="tiny secondary" data-copy="${hex}">Copy</button>
+          <button class="tiny secondary" data-remove="${i}">×</button>
+        </div>
+      `;
+      pickList.appendChild(row);
+    });
+    pickList.querySelectorAll('[data-copy]').forEach(b => {
+      b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast('Copied ' + b.dataset.copy); };
+    });
+    pickList.querySelectorAll('[data-remove]').forEach(b => {
+      b.onclick = () => { picks.splice(+b.dataset.remove, 1); renderPicks(); };
+    });
+  }
+
+  // ---- Palette via median cut ----
+  function generatePalette() {
+    if (!imageBitmap) return;
+    const n = Math.max(2, Math.min(24, parseInt($('paletteN').value, 10) || 8));
+    // Downsample for speed
+    const maxSamples = 200 * 200;
+    const ratio = Math.min(1, Math.sqrt(maxSamples / (canvas.width * canvas.height)));
+    const sw = Math.max(1, Math.round(canvas.width * ratio));
+    const sh = Math.max(1, Math.round(canvas.height * ratio));
+    const off = document.createElement('canvas');
+    off.width = sw; off.height = sh;
+    off.getContext('2d').drawImage(canvas, 0, 0, sw, sh);
+    const data = off.getContext('2d').getImageData(0, 0, sw, sh).data;
+    const pixels = [];
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a < 128) continue; // skip transparent
+      pixels.push([data[i], data[i + 1], data[i + 2]]);
+    }
+    if (pixels.length === 0) { palette = []; renderSwatches(); return; }
+    palette = medianCut(pixels, n);
+    // Sort by luminance for a tidy strip
+    palette.sort((a, b) => luminance(a) - luminance(b));
+    renderSwatches();
+  }
+
+  function medianCut(pixels, depthTarget) {
+    let buckets = [pixels];
+    while (buckets.length < depthTarget) {
+      // pick bucket with largest channel range
+      let bestIdx = -1, bestRange = -1, bestCh = 0;
+      for (let i = 0; i < buckets.length; i++) {
+        const b = buckets[i];
+        if (b.length < 2) continue;
+        const ranges = channelRanges(b);
+        const maxCh = ranges.indexOf(Math.max(...ranges));
+        if (ranges[maxCh] > bestRange) { bestRange = ranges[maxCh]; bestIdx = i; bestCh = maxCh; }
+      }
+      if (bestIdx === -1) break;
+      const b = buckets[bestIdx];
+      b.sort((p, q) => p[bestCh] - q[bestCh]);
+      const mid = Math.floor(b.length / 2);
+      buckets.splice(bestIdx, 1, b.slice(0, mid), b.slice(mid));
+    }
+    return buckets.map(b => {
+      let r = 0, g = 0, bl = 0;
+      for (const p of b) { r += p[0]; g += p[1]; bl += p[2]; }
+      const n = b.length;
+      return [Math.round(r / n), Math.round(g / n), Math.round(bl / n)];
+    });
+  }
+
+  function channelRanges(b) {
+    let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0;
+    for (const p of b) {
+      if (p[0] < rMin) rMin = p[0]; if (p[0] > rMax) rMax = p[0];
+      if (p[1] < gMin) gMin = p[1]; if (p[1] > gMax) gMax = p[1];
+      if (p[2] < bMin) bMin = p[2]; if (p[2] > bMax) bMax = p[2];
+    }
+    return [rMax - rMin, gMax - gMin, bMax - bMin];
+  }
+
+  function luminance(rgb) {
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  }
+
+  function renderSwatches() {
+    swatchGrid.innerHTML = '';
+    palette.forEach(rgb => {
+      const hex = rgbToHex(rgb);
+      const div = document.createElement('div');
+      div.className = 'swatch';
+      div.style.background = hex;
+      div.innerHTML = `<div class="hex">${hex}</div>`;
+      div.title = `${hex} · rgb(${rgb.join(', ')})`;
+      div.onclick = () => { navigator.clipboard.writeText(hex); toast('Copied ' + hex); };
+      swatchGrid.appendChild(div);
+    });
+    paletteCsv.value = palette.map(rgbToHex).join(', ');
+  }
+
+  // ---- Utilities ----
+  function rgbToHex([r, g, b]) {
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  function hexToRgb(hex) {
+    const m = hex.replace('#', '').match(/.{2}/g);
+    return m ? m.map(h => parseInt(h, 16)) : [0, 0, 0];
+  }
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+  }
+})();
+</script>
+</body>
+</html>
