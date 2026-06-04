@@ -5,17 +5,17 @@
 <title>Swatch Studio</title>
 <style>
   :root {
-    /* User palette: charcoal, navy, teals, lime, pale blue */
-    --bg: #202325;
-    --panel: #293e60;
-    --panel-2: #1c2c4a;
-    --border: #4b87a4;
-    --text: #e0e8f1;
-    --muted: #9da0a6;
-    --accent: #287f9c;
-    --accent-2: #a6b841;
-    --warn: #a6b841;
-    --error: #c46a4a;
+    /* Palette: plum, purple, grays, teal, mauve, mint, pale pink */
+    --bg: #2f1b2a;            /* derived: darker plum, sits behind cards */
+    --panel: #43263c;         /* user-specified dark plum — the visible card surface */
+    --panel-2: #2f1b2a;       /* same as bg — inputs recess into panels */
+    --border: #838183;
+    --text: #f2e0ee;
+    --muted: #a9a1a7;
+    --accent: #753787;        /* purple — primary action */
+    --accent-2: #30d5b3;      /* mint — download CTA */
+    --warn: #4e9989;
+    --error: #4e9989;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
@@ -168,6 +168,43 @@
     font-family: ui-monospace, "SF Mono", monospace;
   }
 
+  .shifter { margin: 10px 0; padding: 10px 12px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border); }
+  .shifter .slider-row { display: flex; align-items: center; gap: 10px; }
+  .shifter .slider-row + .slider-row { margin-top: 6px; }
+  .shifter label {
+    display: flex; align-items: baseline; gap: 6px;
+    color: var(--text); font-size: 12px; width: 110px; flex-shrink: 0;
+  }
+  .shifter .val {
+    font-family: ui-monospace, "SF Mono", monospace; font-size: 11px; color: var(--muted);
+    margin-left: auto;
+  }
+  .shifter input[type="range"] {
+    flex: 1; accent-color: var(--accent); height: 4px; background: transparent;
+  }
+  .shifter .actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+
+  .export-panel {
+    margin-top: 10px;
+    padding: 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .export-panel input[type="text"] {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; font-family: inherit;
+    min-width: 120px;
+  }
+  .export-panel textarea {
+    width: 100%; margin-top: 8px;
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 8px; font-size: 11px;
+    font-family: ui-monospace, "SF Mono", monospace; resize: vertical; min-height: 140px;
+  }
+  .export-panel .row { margin: 0; }
+  .export-panel .row + .row { margin-top: 8px; }
+
   .status {
     font-size: 12px; color: var(--muted); margin-top: 8px;
     font-family: ui-monospace, "SF Mono", monospace;
@@ -177,7 +214,7 @@
   .section + .section { margin-top: 18px; }
   .toast {
     position: fixed; top: 16px; right: 16px;
-    background: var(--accent-2); color: #0a1a0a;
+    background: var(--accent-2); color: var(--bg);
     padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
     opacity: 0; transform: translateY(-8px); transition: all 0.2s;
     pointer-events: none; z-index: 100;
@@ -192,7 +229,7 @@
 
   <div id="dropzone" class="dropzone">
     <div class="big">Drop an image here</div>
-    <div class="small">or click to choose &middot; png, jpg, webp, gif</div>
+    <div class="small">or click to choose, or paste (⌘V) &middot; png, jpg, webp, gif</div>
     <input type="file" id="fileInput" accept="image/*" style="display:none">
   </div>
 
@@ -219,10 +256,50 @@
           <label>Colors <input type="number" id="paletteN" value="8" min="2" max="24" step="1"></label>
           <button id="regenBtn" class="tiny">Regenerate</button>
         </div>
+
+        <div class="shifter">
+          <div class="slider-row">
+            <label>Hue <span class="val" id="hueVal">0°</span></label>
+            <input type="range" id="hueShift" min="-180" max="180" value="0" step="1">
+          </div>
+          <div class="slider-row">
+            <label>Saturation <span class="val" id="satVal">0%</span></label>
+            <input type="range" id="satShift" min="-100" max="100" value="0" step="1">
+          </div>
+          <div class="slider-row">
+            <label>Lightness <span class="val" id="lightVal">0%</span></label>
+            <input type="range" id="lightShift" min="-100" max="100" value="0" step="1">
+          </div>
+          <div class="actions">
+            <button id="shifterReset" class="secondary tiny">Reset shifts</button>
+          </div>
+        </div>
+
         <div id="swatchGrid" class="swatch-grid"></div>
         <div class="copy-row">
           <input id="paletteCsv" readonly>
-          <button id="copyAll" class="tiny">Copy all</button>
+          <button id="copyAll" class="tiny">Copy</button>
+          <button id="exportToggle" class="tiny">Export…</button>
+        </div>
+
+        <div id="exportPanel" class="export-panel hidden">
+          <div class="row">
+            <label>Name <input type="text" id="exportName" value="palette"></label>
+            <label>Format
+              <select id="exportFormat">
+                <option value="json">JSON</option>
+                <option value="css">CSS variables</option>
+                <option value="scss">SCSS variables</option>
+                <option value="tailwind">Tailwind config</option>
+                <option value="svg">SVG strip</option>
+              </select>
+            </label>
+          </div>
+          <textarea id="exportText" readonly></textarea>
+          <div class="row">
+            <button id="exportCopy" class="tiny">Copy</button>
+            <button id="exportDownload" class="tiny">Download file</button>
+          </div>
         </div>
       </div>
 
@@ -259,7 +336,8 @@
   const toastEl = $('toast');
 
   let imageBitmap = null;
-  let palette = [];
+  let basePalette = []; // unshifted, from median cut
+  let palette = [];     // basePalette with HSL shifts applied
   let picks = [];
 
   // ---- Drag/drop ----
@@ -294,7 +372,7 @@
     main.classList.add('hidden');
     dz.classList.remove('hidden');
     fileInput.value = '';
-    imageBitmap = null; palette = []; picks = [];
+    imageBitmap = null; basePalette = []; palette = []; picks = [];
     renderPicks();
   });
 
@@ -307,6 +385,31 @@
       toast('Copied palette');
     }
   });
+
+  // ---- Shifter ----
+  ['hueShift', 'satShift', 'lightShift'].forEach(id => {
+    $(id).addEventListener('input', applyShifts);
+  });
+  $('shifterReset').addEventListener('click', () => {
+    $('hueShift').value = 0; $('satShift').value = 0; $('lightShift').value = 0;
+    applyShifts();
+  });
+
+  // ---- Export ----
+  $('exportToggle').addEventListener('click', () => {
+    const panel = $('exportPanel');
+    panel.classList.toggle('hidden');
+    if (!panel.classList.contains('hidden')) updateExportText();
+  });
+  $('exportFormat').addEventListener('change', updateExportText);
+  $('exportName').addEventListener('input', updateExportText);
+  $('exportCopy').addEventListener('click', () => {
+    if ($('exportText').value) {
+      navigator.clipboard.writeText($('exportText').value);
+      toast('Copied');
+    }
+  });
+  $('exportDownload').addEventListener('click', downloadExport);
 
   // Native eyedropper (Chrome/Edge)
   const eyedropperBtn = $('useEyedropper');
@@ -432,11 +535,30 @@
       if (a < 128) continue; // skip transparent
       pixels.push([data[i], data[i + 1], data[i + 2]]);
     }
-    if (pixels.length === 0) { palette = []; renderSwatches(); return; }
-    palette = medianCut(pixels, n);
+    if (pixels.length === 0) { basePalette = []; palette = []; renderSwatches(); return; }
+    basePalette = medianCut(pixels, n);
     // Sort by luminance for a tidy strip
-    palette.sort((a, b) => luminance(a) - luminance(b));
+    basePalette.sort((a, b) => luminance(a) - luminance(b));
+    applyShifts();
+  }
+
+  function applyShifts() {
+    const dh = parseFloat($('hueShift').value) || 0;
+    const ds = parseFloat($('satShift').value) || 0;
+    const dl = parseFloat($('lightShift').value) || 0;
+    $('hueVal').textContent  = (dh >= 0 ? '+' : '') + dh + '°';
+    $('satVal').textContent  = (ds >= 0 ? '+' : '') + ds + '%';
+    $('lightVal').textContent = (dl >= 0 ? '+' : '') + dl + '%';
+
+    palette = basePalette.map(rgb => {
+      const hsl = rgbToHsl(rgb);
+      hsl[0] = ((hsl[0] + dh) % 360 + 360) % 360;
+      hsl[1] = Math.max(0, Math.min(100, hsl[1] + ds));
+      hsl[2] = Math.max(0, Math.min(100, hsl[2] + dl));
+      return hslToRgb(hsl);
+    });
     renderSwatches();
+    if (!$('exportPanel').classList.contains('hidden')) updateExportText();
   }
 
   function medianCut(pixels, depthTarget) {
@@ -501,6 +623,99 @@
   function hexToRgb(hex) {
     const m = hex.replace('#', '').match(/.{2}/g);
     return m ? m.map(h => parseInt(h, 16)) : [0, 0, 0];
+  }
+
+  function rgbToHsl([r, g, b]) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+    if (max === min) { h = s = 0; }
+    else {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    return [h * 360, s * 100, l * 100];
+  }
+  function hslToRgb([h, s, l]) {
+    h /= 360; s /= 100; l /= 100;
+    let r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1; if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r = hue2rgb(p, q, h + 1 / 3);
+      g = hue2rgb(p, q, h);
+      b = hue2rgb(p, q, h - 1 / 3);
+    }
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+  }
+
+  // ---- Export string builders ----
+  function slug(s) {
+    return (s || '').toLowerCase().trim()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'palette';
+  }
+  function pad(n, total) { return String(n).padStart(String(total).length, '0'); }
+  function buildExport(format, name, hexes) {
+    const safe = slug(name);
+    const n = hexes.length;
+    switch (format) {
+      case 'json':
+        return JSON.stringify({
+          name,
+          colors: hexes.map((hex, i) => ({ name: `${safe}-${pad(i + 1, n)}`, hex }))
+        }, null, 2);
+      case 'css':
+        return `:root {\n${hexes.map((h, i) => `  --${safe}-${pad(i + 1, n)}: ${h};`).join('\n')}\n}`;
+      case 'scss':
+        return `// ${name}\n${hexes.map((h, i) => `\$${safe}-${pad(i + 1, n)}: ${h};`).join('\n')}`;
+      case 'tailwind':
+        return `// tailwind.config.js fragment\nmodule.exports = {\n  theme: {\n    extend: {\n      colors: {\n        '${safe}': {\n${hexes.map((h, i) => `          '${pad(i + 1, n)}': '${h}',`).join('\n')}\n        }\n      }\n    }\n  }\n};`;
+      case 'svg': {
+        const w = 80, h = 80;
+        const stripes = hexes.map((hex, i) =>
+          `  <rect x="${i * w}" y="0" width="${w}" height="${h}" fill="${hex}"/>`).join('\n');
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${n * w}" height="${h}" viewBox="0 0 ${n * w} ${h}">\n${stripes}\n</svg>`;
+      }
+      default: return '';
+    }
+  }
+  const EXPORT_EXT = { json: 'json', css: 'css', scss: 'scss', tailwind: 'js', svg: 'svg' };
+  const EXPORT_MIME = {
+    json: 'application/json', css: 'text/css', scss: 'text/x-scss',
+    tailwind: 'text/javascript', svg: 'image/svg+xml',
+  };
+  function updateExportText() {
+    if (palette.length === 0) { $('exportText').value = ''; return; }
+    const hexes = palette.map(rgbToHex);
+    const fmt = $('exportFormat').value;
+    const name = $('exportName').value || 'palette';
+    $('exportText').value = buildExport(fmt, name, hexes);
+  }
+  function downloadExport() {
+    const text = $('exportText').value;
+    if (!text) return;
+    const fmt = $('exportFormat').value;
+    const name = slug($('exportName').value);
+    const blob = new Blob([text], { type: EXPORT_MIME[fmt] || 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${name}.${EXPORT_EXT[fmt] || 'txt'}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   let toastTimer = null;
   function toast(msg) {
